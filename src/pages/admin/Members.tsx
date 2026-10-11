@@ -2,7 +2,7 @@ import { UnitSelect } from "@/components/UnitSelect";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Info, Loader2, Mail, MapPin, Pencil, Phone, ShieldCheck } from "lucide-react";
+import { Info, Loader2, Mail, MapPin, Pencil, Phone, ShieldCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -51,6 +51,7 @@ export default function Members() {
   const { data: addresses = [] } = useAddresses();
 
   const [editing, setEditing] = useState<ProfileWithMeta | null>(null);
+  const [removing, setRemoving] = useState<ProfileWithMeta | null>(null);
   const [form, setForm] = useState({ full_name: "", phone: "", role: "client" as Role, address_id: "", unit: "" });
 
   const { data: members = [], isLoading } = useQuery({
@@ -60,6 +61,7 @@ export default function Members() {
       const { data, error } = await supabase
         .from("profiles")
         .select("*, address:addresses(name), tickets:tickets!tickets_created_by_fkey(count)")
+        .is('archived_at', null)
         .order("created_at", { ascending: true });
       if (error) throw error;
       return (data ?? []) as ProfileWithMeta[];
@@ -113,6 +115,18 @@ export default function Members() {
     onError: () => toast.error("Impossible de changer le rôle."),
   });
 
+  const removeMember = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.functions.invoke('remove-member', { body: { memberId: removing!.id } });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['members'] });
+      setRemoving(null);
+      toast.success('Membre retiré. Ses billets restent accessibles aux administrateurs.');
+    },
+    onError: () => toast.error('Impossible de retirer le membre. Réessayez.'),
+  });
   if (isLoading) return <PageLoader label="Chargement des membres…" />;
 
   return (
@@ -208,6 +222,7 @@ export default function Members() {
                 >
                   <Pencil className="h-4 w-4" />
                 </Button>
+                {!isSelf && member.role === 'client' && <Button variant="outline" size="icon" className="rounded-full text-destructive" onClick={() => setRemoving(member)} aria-label={`Retirer ${member.full_name}`}><Trash2 className="h-4 w-4" /></Button>}
               </div>
             </div>
           );
@@ -219,6 +234,17 @@ export default function Members() {
         )}
       </div>
 
+      <Dialog open={!!removing} onOpenChange={(open) => !open && !removeMember.isPending && setRemoving(null)}>
+        <DialogContent className="rounded-3xl">
+          <DialogHeader><DialogTitle>Retirer ce membre ?</DialogTitle>
+            <DialogDescription>{removing?.full_name} ne pourra plus se connecter. Ses anciens billets seront conservés pour les administrateurs. Une réinscription avec le même courriel confirmé lui permettra de retrouver ses billets.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" disabled={removeMember.isPending} onClick={() => setRemoving(null)}>Annuler</Button>
+            <Button variant="destructive" disabled={removeMember.isPending} onClick={() => removeMember.mutate()}>{removeMember.isPending ? 'Retrait…' : 'Retirer le membre'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent className="rounded-3xl sm:max-w-md">
           <DialogHeader>

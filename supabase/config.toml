@@ -1,2 +1,5 @@
 [functions.notify-ticket]
 verify_jwt = false
+
+[functions.remove-member]
+verify_jwt = true

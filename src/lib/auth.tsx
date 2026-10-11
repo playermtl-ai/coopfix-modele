@@ -62,6 +62,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!userId) return;
     let active = true;
     (async () => {
+      const { error: recoveryError } = await supabase.rpc('coopfix_recover_history');
+      if (recoveryError) console.warn('La récupération des anciens billets est indisponible.');
       // Quelques tentatives : le profil est créé par un déclencheur à l'inscription.
       for (let attempt = 0; attempt < 4 && active; attempt++) {
         const { data } = await supabase
