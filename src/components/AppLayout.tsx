@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   ClipboardList,
   LayoutDashboard,
@@ -46,6 +46,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const isAdmin = profile?.role === "admin";
+  const { pathname } = useLocation();
+  // Sur son tableau de bord, le membre a déjà la grosse case « Nouveau billet ».
+  const showHeaderNewTicket = isAdmin || pathname !== "/tableau-de-bord";
 
   const navItems = [
     { to: "/tableau-de-bord", label: "Tableau de bord", icon: LayoutDashboard },
@@ -115,6 +118,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
+            {showHeaderNewTicket && (
             <Button
               asChild
               className="hidden rounded-full font-bold sm:inline-flex"
@@ -125,6 +129,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 Nouveau billet
               </Link>
             </Button>
+            )}
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
