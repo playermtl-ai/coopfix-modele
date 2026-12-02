@@ -67,7 +67,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     cn(
-      "flex items-center gap-2.5 rounded-full px-4 py-2 text-sm font-bold transition-colors",
+      "flex items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-bold transition-colors",
       isActive
         ? "bg-primary text-primary-foreground shadow-sm"
         : "text-foreground/70 hover:bg-muted hover:text-foreground"
@@ -92,7 +92,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <header className="sticky top-0 z-40 border-b border-border/80 bg-card/85 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4 md:px-6">
+        <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-3 px-4 md:px-6">
           <Link to="/tableau-de-bord" className="flex min-w-0 items-center gap-2.5">
             <Logo size={38} />
             <div className="min-w-0">
@@ -105,8 +105,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </div>
           </Link>
 
-          <nav className="ml-6 hidden flex-1 items-center gap-1 lg:flex">
-            {navItems.map((item) => (
+          <nav className="ml-4 hidden flex-1 items-center gap-1 xl:flex">
+            {navItems.filter((item) => item.to !== "/profil").map((item) => (
               <NavLink key={item.to} to={item.to} className={navLinkClass}>
                 <item.icon className="h-4 w-4" />
                 {item.label}
@@ -167,7 +167,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <Button
                   variant="outline"
                   size="icon"
-                  className="rounded-full lg:hidden"
+                  className="rounded-full xl:hidden"
                   aria-label="Ouvrir le menu"
                 >
                   <Menu className="h-5 w-5" />
