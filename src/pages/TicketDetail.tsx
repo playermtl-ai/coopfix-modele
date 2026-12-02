@@ -25,6 +25,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatDate, formatDateTime, timeAgo } from "@/lib/format";
 import { PRIORITY_LABELS, STATUS_LABELS, type CommentWithAuthor, type TicketPriority, type TicketStatus, type TicketWithMeta } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { PhotoPicker, PhotoThumbs } from "@/components/TicketPhotos";
+import { MAX_COMMENTS_WITH_PHOTO, uploadTicketPhoto, useTicketPhotos } from "@/lib/photos";
 
 interface SegmentedOption {
   value: string;
@@ -88,6 +90,8 @@ export default function TicketDetail() {
   const queryClient = useQueryClient();
   const [commentBody, setCommentBody] = useState("");
   const [requestInfo, setRequestInfo] = useState(false);
+  const [commentPhoto, setCommentPhoto] = useState<File[]>([]);
+  const { data: photos = [] } = useTicketPhotos(id);
 
   const { data: ticket, isLoading } = useQuery({
     queryKey: ["ticket", id],
@@ -150,18 +154,31 @@ export default function TicketDetail() {
 
   const addComment = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("ticket_comments").insert({
-        ticket_id: id!,
-        author_id: profile!.id,
-        body: commentBody.trim(),
-        is_info_request: isAdmin && requestInfo,
-      });
+      const { data, error } = await supabase
+        .from("ticket_comments")
+        .insert({
+          ticket_id: id!,
+          author_id: profile!.id,
+          body: commentBody.trim(),
+          is_info_request: isAdmin && requestInfo,
+        })
+        .select("id")
+        .single();
       if (error) throw error;
+      if (commentPhoto[0]) {
+        try {
+          await uploadTicketPhoto(commentPhoto[0], { ticketId: id!, commentId: data.id });
+        } catch {
+          toast.error("Le commentaire est publié, mais la photo n'a pas pu être envoyée.");
+        }
+      }
     },
     onSuccess: () => {
       setCommentBody("");
       setRequestInfo(false);
+      setCommentPhoto([]);
       queryClient.invalidateQueries({ queryKey: ["comments", id] });
+      queryClient.invalidateQueries({ queryKey: ["ticket-photos", id] });
       queryClient.invalidateQueries({ queryKey: ["tickets"] });
     },
     onError: () => toast.error("Impossible d'ajouter le commentaire."),
@@ -195,6 +212,10 @@ export default function TicketDetail() {
   };
 
   const setPriority = (priority: TicketPriority) => updateTicket.mutate({ priority });
+
+  const startPhotos = photos.filter((photo) => !photo.comment_id);
+  const myCommentCount = comments.filter((comment) => comment.author_id === profile.id).length;
+  const canAttachPhoto = myCommentCount < MAX_COMMENTS_WITH_PHOTO;
 
   const handleComment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -242,6 +263,8 @@ export default function TicketDetail() {
         <p className="whitespace-pre-line rounded-2xl bg-muted px-5 py-4 text-base leading-relaxed">
           {ticket.description}
         </p>
+
+        <PhotoThumbs photos={startPhotos} />
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex items-center gap-3 rounded-2xl border border-border px-4 py-3">
@@ -370,6 +393,11 @@ export default function TicketDetail() {
                     <span className="text-xs text-muted-foreground">{timeAgo(comment.created_at)}</span>
                   </div>
                   <p className="mt-1 whitespace-pre-line text-sm leading-relaxed">{comment.body}</p>
+                  {photos.some((photo) => photo.comment_id === comment.id) && (
+                    <div className="mt-2">
+                      <PhotoThumbs photos={photos.filter((photo) => photo.comment_id === comment.id)} />
+                    </div>
+                  )}
                   {comment.is_info_request && <p className="mt-2 text-xs font-bold text-primary">Précisions demandées au membre</p>}
                 </div>
               </li>
@@ -389,7 +417,14 @@ export default function TicketDetail() {
             placeholder="Écrire un commentaire…"
             maxLength={1000}
           />
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            {canAttachPhoto ? (
+              <PhotoPicker files={commentPhoto} onChange={setCommentPhoto} max={1} disabled={addComment.isPending} />
+            ) : (
+              <p className="text-xs font-semibold text-muted-foreground">
+                Photos permises dans vos {MAX_COMMENTS_WITH_PHOTO} premiers commentaires seulement.
+              </p>
+            )}
             <Button
               type="submit"
               disabled={!commentBody.trim() || addComment.isPending}
