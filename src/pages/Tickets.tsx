@@ -29,9 +29,25 @@ export function useTickets() {
       if (!isAdmin) query = query.eq("created_by", profile!.id);
       const { data, error } = await query.order("created_at", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as TicketWithMeta[];
+      return sortTickets((data ?? []) as TicketWithMeta[]);
     },
   });
+}
+
+// Urgents actifs, puis prioritaires actifs, puis nouveaux et en cours, puis complétés.
+// À rang égal, le plus récent en premier (ordre reçu de la base).
+function ticketRank(ticket: TicketWithMeta) {
+  if (ticket.status === "termine") return 3;
+  if (ticket.priority === "urgent") return 0;
+  if (ticket.priority === "prioritaire") return 1;
+  return 2;
+}
+
+export function sortTickets(tickets: TicketWithMeta[]) {
+  return tickets
+    .map((ticket, index) => ({ ticket, index }))
+    .sort((a, b) => ticketRank(a.ticket) - ticketRank(b.ticket) || a.index - b.index)
+    .map(({ ticket }) => ticket);
 }
 
 export default function Tickets() {
