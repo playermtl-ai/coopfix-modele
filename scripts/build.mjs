@@ -40,6 +40,17 @@ try {
 } catch (error) {
   const code = typeof error?.code === 'string' && /^[A-Z0-9_]{1,64}$/.test(error.code) ? error.code : 'NON_DISPONIBLE';
   console.error(`CoopFix : étape ${installationStage}, code ${code}.`);
+  // Les messages de validation sont écrits par CoopFix et ne contiennent aucun secret.
+  const reasons = {
+    'Connexion PostgreSQL requise.': 'POSTGRES_URL doit commencer par postgresql:// (Supabase → Connect → Direct → Session pooler).',
+    'Adresse Supabase invalide.': 'VITE_SUPABASE_URL doit avoir la forme https://xxxxxxxxxxxxxxxxxxxx.supabase.co (Supabase → Connect).',
+    'Clé publique Supabase manquante.': 'Ajoutez VITE_SUPABASE_PUBLISHABLE_KEY (la clé qui commence par sb_publishable_).',
+    'La base et le site ne correspondent pas au même projet Supabase.': 'VITE_SUPABASE_URL et POSTGRES_URL viennent de deux projets Supabase différents : copiez les deux du même projet.',
+  };
+  if (installationStage === 'validation') {
+    const reason = reasons[error?.message] ?? (code === 'ERR_INVALID_URL' ? 'Une adresse est mal copiée (VITE_SUPABASE_URL ou POSTGRES_URL) : vérifiez qu’il ne manque rien et qu’il n’y a pas d’espace.' : null);
+    if (reason) console.error(`CoopFix : ${error?.message && reasons[error.message] ? error.message + ' ' : ''}${reason}`);
+  }
   console.error('CoopFix : installation automatique interrompue. Vérifiez la connexion Supabase et son historique; aucun secret n’est affiché.');
   process.exitCode = 1;
 }
