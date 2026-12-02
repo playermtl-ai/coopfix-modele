@@ -59,7 +59,7 @@ export default function Dashboard() {
     termine: tickets.filter((t) => t.status === "termine").length,
     urgent: tickets.filter((t) => t.priority === "urgent" && t.status !== "termine").length,
   };
-  const recent = tickets.slice(0, 4);
+  const recent = (isAdmin ? tickets.filter((t) => t.status !== "termine") : tickets).slice(0, 4);
   const firstName = profile.full_name.split(/\s+/)[0] || "bonjour";
 
   return (
@@ -128,7 +128,7 @@ export default function Dashboard() {
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-xl font-bold">
-            {isAdmin ? "Billets récents" : "Mes derniers billets"}
+            {isAdmin ? "Billets à traiter" : "Mes derniers billets"}
           </h2>
           <Button asChild variant="outline" className="rounded-full font-bold">
             <Link to="/billets">
@@ -140,6 +140,11 @@ export default function Dashboard() {
 
         {isLoading ? (
           <PageLoader label="Chargement…" />
+        ) : isAdmin && tickets.length > 0 && recent.length === 0 ? (
+          <EmptyState
+            title="Aucun billet à traiter"
+            description="Tous les billets sont complétés. Les billets complétés restent accessibles dans Billets, onglet Complétés."
+          />
         ) : recent.length === 0 ? (
           <EmptyState
             title={isAdmin ? "Aucun billet reçu" : "Aucun billet pour l'instant"}
