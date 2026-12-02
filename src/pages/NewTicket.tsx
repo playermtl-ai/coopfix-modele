@@ -13,6 +13,8 @@ import { useAddresses } from "@/lib/queries";
 import { supabase } from "@/integrations/supabase/client";
 import { PRIORITY_LABELS, type TicketCategory, type TicketPriority } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { PhotoPicker } from "@/components/TicketPhotos";
+import { MAX_START_PHOTOS, uploadTicketPhoto } from "@/lib/photos";
 
 export default function NewTicket() {
   const { profile } = useAuth();
@@ -25,6 +27,7 @@ export default function NewTicket() {
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<TicketPriority>("normal");
   const [submitting, setSubmitting] = useState(false);
+  const [photos, setPhotos] = useState<File[]>([]);
 
   const address = addresses.find((a) => a.id === profile?.address_id);
   const hasAddress = !!profile?.address_id || profile?.role === "admin";
@@ -46,12 +49,28 @@ export default function NewTicket() {
       })
       .select("id")
       .single();
-    setSubmitting(false);
     if (error) {
+      setSubmitting(false);
       toast.error("Impossible de créer le billet. Réessayez.");
       return;
     }
+    let photoFailures = 0;
+    for (const photo of photos) {
+      try {
+        await uploadTicketPhoto(photo, { ticketId: data.id });
+      } catch {
+        photoFailures += 1;
+      }
+    }
+    setSubmitting(false);
     toast.success("Billet enregistré ! Il est accessible à la coordination.");
+    if (photoFailures > 0) {
+      toast.error(
+        photoFailures === 1
+          ? "Une photo n'a pas pu être envoyée. Vous pourrez l'ajouter dans un commentaire."
+          : "Des photos n'ont pas pu être envoyées. Vous pourrez les ajouter dans des commentaires."
+      );
+    }
     queryClient.invalidateQueries({ queryKey: ["tickets"] });
     navigate(`/billets/${data.id}`);
   };
@@ -166,6 +185,13 @@ export default function NewTicket() {
             required
             maxLength={2000}
           />
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="font-bold">
+            Photos <span className="font-semibold text-muted-foreground">(facultatif, {MAX_START_PHOTOS} max.)</span>
+          </p>
+          <PhotoPicker files={photos} onChange={setPhotos} max={MAX_START_PHOTOS} disabled={submitting} label="Ajouter des photos" />
         </div>
 
         {address && (
